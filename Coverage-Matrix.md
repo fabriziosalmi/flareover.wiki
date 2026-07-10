@@ -34,6 +34,7 @@ What flareover carries over, honestly. This is the map behind the [contract](The
 |----------------|--------------|
 | **Proxied** (orange-cloud) DNS record | "What is the real origin?" — the true backend is hidden behind the edge |
 | SSL mode = Flexible | "Confirm the origin scheme" — Flexible is ambiguous about origin TLS |
+| SSL mode = Full (strict) | "Verify the origin cert, or skip?" — a Cloudflare Origin CA cert can't be verified by a self-hosted edge, so either verify a replacement cert (publicly-trusted via CertMate, or a private CA via `--origin-ca`) or accept an explicit skip-verify downgrade |
 | DNSSEC active | "Can you update the DS record at the registrar during cutover?" |
 | Firewall / IP-Access / User-Agent **challenge** (when the match is emittable) | "Convert this challenge to a hard block?" — there is no interactive challenge on a self-hosted edge |
 | Object-storage bucket that is **publicly readable** | "Reproduce public read access?" — a security decision, never assumed |
