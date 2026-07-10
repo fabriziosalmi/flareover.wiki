@@ -1,1 +1,1 @@
-**flareover** — deterministic migration off the orange cloud to EU-sovereign, self-hosted infrastructure · [Repository](https://github.com/fabriziosalmi/flareover) · [Releases](https://github.com/fabriziosalmi/flareover/releases) · AGPL-3.0-only · © Fabrizio Salmi
+**flareover** — deterministic migration off the orange cloud to EU-sovereign, self-hosted infrastructure · 📖 [Docs](https://www.flareover.com/docs/) · [Repository](https://github.com/fabriziosalmi/flareover) · [Releases](https://github.com/fabriziosalmi/flareover/releases) · AGPL-3.0-only · © Fabrizio Salmi

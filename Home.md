@@ -1,3 +1,6 @@
+> ### 📖 The documentation has moved to [flareover.com/docs](https://www.flareover.com/docs/)
+> It's searchable, themed, and **generated from the code** — the coverage matrix and sovereignty tiers come straight from the engine, so they can't drift. This wiki is kept as a mirror and may lag; prefer the docs site.
+
 # flareover
 
 **Move your site off the orange cloud onto your own EU servers — without changing how it behaves.**

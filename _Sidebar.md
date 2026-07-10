@@ -1,4 +1,6 @@
 ### flareover
+📖 **[Full docs site →](https://www.flareover.com/docs/)**
+
 
 **Start here**
 - [Home](Home)
