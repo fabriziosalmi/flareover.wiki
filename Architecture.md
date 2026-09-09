@@ -20,7 +20,11 @@ The product is a five-phase "diamond". Each phase has a CLI verb (or a small gro
 
 ## The intent model (CF-IR)
 
-The extractor produces a **snapshot** that is deliberately close to the source's own API shapes — extraction is a *dumb transcription*, so no interpretation leaks into it. Everything interpretive happens afterward, in the classifier, against a provider-agnostic **intermediate representation (IR)**: sites, origins, DNS zone/records, TLS, header ops, rewrites, redirects, a WAF policy, cache policy, and a mesh. This separation is why the same engine can, in principle, target more than one source or destination without the honesty logic changing.
+The extractor produces a **snapshot** that is deliberately close to the source's own API shapes: extraction is a *dumb transcription*, so no interpretation leaks into it. The classifier then reads that snapshot directly and attaches a verdict to every element.
+
+The provider-agnostic **intermediate representation (CF-IR)** — sites, origins, DNS zone/records, TLS, header ops, rewrites, redirects, a WAF policy, cache policy, a mesh — sits *after* classification, not before it: it is what the **plan builder** produces from the snapshot plus your answers, for the target adapters to consume.
+
+That ordering matters if you are thinking about extending this. Adding a new **destination** is adding a generator against the IR, and nothing upstream changes. Adding a new **source** is a bigger job: the classifier is written against the source's own shapes, so it would need its own.
 
 ## classify ⟺ generate
 
@@ -29,17 +33,17 @@ Two components turn the snapshot into results:
 - **`classify`** decides the verdict of every element (AUTO / ASK / MANUAL).
 - **`generate`** (the plan builder + the target adapters) emits the actual config.
 
-They share a single source of truth for "is this faithfully translatable?" — the `cfexpr` predicates. That shared predicate is what keeps the report and the config in lock-step (see **[The Contract](The-Contract)**).
+They share a single source of truth for "is this faithfully translatable?": the `cfexpr` predicates. That shared predicate is what keeps the report and the config in lock-step (see **[The Contract](The-Contract)**).
 
 ## Package map
 
 | Package | Responsibility |
 |---------|----------------|
 | `internal/cloudflare` | The canonical read-only snapshot + the extractor |
-| `internal/cfexpr` | Shared interpreters for the source rules language — the single "is this translatable?" authority |
+| `internal/cfexpr` | Shared interpreters for the source rules language: the single "is this translatable?" authority |
 | `internal/classify` | Assigns AUTO / ASK / MANUAL to every element |
 | `internal/ir` | The provider-agnostic intent model |
-| `internal/plan` | Builds the deployable plan from `snapshot + decisions.lock` — only the faithful surface |
+| `internal/plan` | Builds the deployable plan from `snapshot + decisions.lock` (only the faithful surface) |
 | `internal/target/*` | Render/provision adapters: `caddy`, `caddywaf`, `certmate`, `mesh`, `spm`, and the DNS backends, all sharing the BIND renderer in `zonefile` |
 | `internal/objstore` | R2/S3 → MinIO or managed EU S3; hand-rolled SigV4 extraction, `mc`/rclone generation |
 | `internal/provider` | EU edge-provider catalogue + sovereignty tiering + edge cloud-init |
@@ -51,6 +55,6 @@ They share a single source of truth for "is this faithfully translatable?" — t
 ## Design principles
 
 - **Env-only auth.** Every credential is read from an environment variable, never passed on `argv`. See [Security](Security).
-- **Zero external Go dependencies.** Standard library only — a small, auditable supply chain.
+- **Zero external Go dependencies.** Standard library only: a small, auditable supply chain.
 - **Honest sovereignty tiering.** EU-owned operators are labelled sovereign; a US operator's EU region is offered but never called sovereign. See [Sovereignty Tiers](Sovereignty-Tiers).
 - **The engine never touches your source or your registrar.** The DS publish and the final NS move stay explicit human steps.

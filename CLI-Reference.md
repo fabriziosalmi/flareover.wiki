@@ -52,12 +52,27 @@ Generate the target-stack artifacts (Caddyfile, caddy-waf rules, PowerDNS zone, 
 | `--decisions <file>` | JSON map of ASK question id → answer (`decisions.lock`) |
 | `--edge-ip <ip>` | Public IP of the new Caddy edge (proxied records repoint here) |
 | `--ca <name>` | Default cert CA: `letsencrypt` (default) \| `actalis` (EU CA) |
+| `--origin-ca <path>` | PEM CA that Caddy trusts to verify the origin when SSL was **Full (strict)** and you answered `origin-verify=verify` with a private replacement origin cert (→ `tls_trusted_ca_certs`). Omit if the replacement origin cert is publicly trusted. |
 | `--stack <id>` | Target stack profile (default: `caddy`) |
-| `--dns <id>` | Authoritative DNS target — see [DNS Targets](DNS-Targets) |
+| `--dns <id>` | Authoritative DNS target: see [DNS Targets](DNS-Targets) |
 | `--out <dir>` | Write artifacts under `<dir>` (default: stdout preview) |
 | `--validate` | Prove the generated Caddyfile + zone parse (`caddy validate`) |
 | `--mesh-edge [name=]<host:port>` | WireGuard tunnel to keep an existing origin unchanged; repeat for an HA edge front |
 | `--edge-provider <key>` | Emit a cloud-init to boot each edge on that provider (requires `--mesh-edge`) |
+| `--rotate-mesh-keys` | Mint **new** WireGuard keys instead of reusing the ones already under `<out>/mesh`. See below. |
+
+**Mesh keys are reused, not regenerated.** On the first `prepare --mesh-edge …` a fresh
+X25519 keypair is generated per peer. Every run after that reads the existing
+`<out>/mesh/*.wg0.conf` back and keeps those keys, so re-running is byte-identical and
+cannot invalidate a tunnel you have already deployed. `--rotate-mesh-keys` opts into new
+key material: the old keys are replaced, and **both** ends of the mesh (every edge *and*
+the origin) must be redeployed together or the tunnel stops authenticating.
+
+**Exit codes:** `0` = everything AUTO · `11` = ASK items remain · `10` = MANUAL items
+remain. The artifacts are written in every case — they are the AUTO plus answered-ASK
+surface and they are correct — but a non-zero code says the migration is not complete,
+and `prepare` prints the MANUAL list so you can see what the generated stack does not
+reproduce.
 
 ### `provision …`
 Stand the target up via APIs (DNS zone + DNSSEC, CertMate DNS-01 certs).
@@ -67,7 +82,7 @@ Stand the target up via APIs (DNS zone + DNSSEC, CertMate DNS-01 certs).
 | `--snapshot <file>` / `--decisions <file>` | Inputs |
 | `--edge-ip <ip>` | The edge IP proxied records point at |
 | `--pdns-url <url>` | Self-hosted PowerDNS API (auth: `PDNS_API_KEY` env) |
-| `--dns <id>` | Managed DNS target instead of PowerDNS — see [DNS Targets](DNS-Targets) |
+| `--dns <id>` | Managed DNS target instead of PowerDNS: see [DNS Targets](DNS-Targets) |
 | `--nameservers a,b` | Delegation NS to record for the registrar step |
 | `--certmate-url <url>` | CertMate API (auth: `CERTMATE_TOKEN` env) |
 | `--certmate-dns <provider>` | DNS provider CertMate solves DNS-01 against (pre-cutover, use the source) |
@@ -77,7 +92,16 @@ Stand the target up via APIs (DNS zone + DNSSEC, CertMate DNS-01 certs).
 Parity gate: probe the live edge vs the staged edge (`--after-addr <host:port>`) and diff status / redirects / headers / body. **Exit `12`** on a HARD divergence.
 
 ### `execute …`
-Orchestrate the phases live up to the gated cutover. The DNS flip stays your explicit step. **Exit `12`** if the cutover is blocked.
+Orchestrate the phases live up to the gated cutover. The DNS flip stays your explicit step. **Exit `12`** if the parity gate blocks the cutover.
+
+| Flag | Effect |
+|------|--------|
+| `--accept-manual` | Proceed even though the report contains MANUAL items |
+
+**MANUAL items stop this verb.** A MANUAL verdict means the generated stack does not
+reproduce that control — a Zero-Trust Access policy, a Worker, a custom cipher suite.
+`execute` prints the list and exits `10` rather than authorising a cutover while one is
+outstanding. `--accept-manual` says you have read the list and are proceeding anyway.
 
 ### `storage <buckets.json>`
 Migrate object storage (R2/S3) → self-hosted MinIO (default) or managed EU S3. See [Object Storage](Object-Storage).
@@ -90,7 +114,7 @@ Migrate object storage (R2/S3) → self-hosted MinIO (default) or managed EU S3.
 | `--extract-r2` / `--extract-s3` | Extract buckets from R2 / S3 first |
 
 ### `doctor …`
-Read-only pre-flight — is every target reachable, authorized, and configured? GO/NO-GO before you provision (exit `0` only when ready).
+Read-only pre-flight: is every target reachable, authorized, and configured? GO/NO-GO before you provision (exit `0` only when ready).
 
 | Flag | Effect |
 |------|--------|
@@ -105,9 +129,33 @@ Failguards watchdog: health-watch + rollback/failover trigger.
 
 | Flag | Effect |
 |------|--------|
-| `--on-unhealthy "<cmd>"` | Command to run on an unhealthy result |
-| `--interval <dur>` | Poll interval (e.g. `30s`) |
-| `--once` | Run a single check and exit |
+| `--on-unhealthy "<cmd>"` | Rollback / failover command to run once the threshold is reached |
+| `--expect-status <code>` | HTTP status that counts as healthy (default `200`) |
+| `--interval <dur>` | Poll interval (e.g. `30s`, `2m`; default `30s`) |
+| `--fails <n>` | Consecutive failures before the trigger fires (default `3`) |
+| `--once` | Run a single check and exit — the CI health gate |
+| `--keep-watching` | Keep watching after the trigger fires, instead of exiting |
+| `--log-json` | Emit one JSON record per event instead of human output |
+
+**This is the only long-running verb, and the only one nobody is watching.** Three
+things follow from that.
+
+*Timestamps are RFC3339 and every line names the URL*, so a redirected guard log
+can be correlated, and two guards watching two zones are distinguishable. `--log-json`
+emits one object per event (`time`, `event`, `url`, `healthy`, `consecutive_fails`,
+`threshold`, and `reason` when unhealthy) for shipping to a log system.
+
+*The watch always emits a closing `watch-ended` record.* Without one, a guard that
+died and a guard that is quietly healthy produce the same absent output.
+
+*The trigger runs in its own process group.* A `Ctrl-C` aimed at the watchdog would
+otherwise also hit a rollback already in flight — interrupting a DNS write halfway,
+which is exactly what the failguard exists to prevent. Stopping the watch now lets
+the rollback finish.
+
+Malformed numeric flags are refused with exit `2` rather than silently falling back
+to the default. A typo in `--expect-status` used to leave `200` in place, so the
+guard reported a healthy `301` site as failing and ran the rollback against it.
 
 ### `providers`
 List EU edge providers with their honest sovereignty tier (EU-owned vs US-operator/EU-region). Use a key with `prepare --edge-provider <key>`. See [Sovereignty Tiers](Sovereignty-Tiers).
@@ -122,6 +170,7 @@ Print the build version.
 | `0` | all | Success / clean |
 | `1` | all | Runtime error |
 | `2` | all | Usage / bad arguments |
-| `10` | `assess`, `storage` | MANUAL items present |
-| `11` | `assess`, `storage` | ASK items present (no MANUAL) |
+| `10` | `assess`, `prepare`, `storage`, `execute` | MANUAL items present. `prepare` still writes its artifacts; `execute` refuses to proceed without `--accept-manual`. |
+| `11` | `assess`, `prepare`, `storage` | ASK items present (no MANUAL) |
 | `12` | `present`, `execute` | Parity divergence / cutover blocked |
+| `20` | `guard` | The failguard fired: the rollback / failover trigger ran |

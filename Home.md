@@ -1,5 +1,5 @@
 > ### 📖 The documentation has moved to [flareover.com/docs](https://www.flareover.com/docs/)
-> It's searchable, themed, and **generated from the code** — the coverage matrix and sovereignty tiers come straight from the engine, so they can't drift. This wiki is kept as a mirror and may lag; prefer the docs site.
+> It's searchable, themed, and **generated from the code** — the coverage matrix and sovereignty tiers come straight from the engine, so they can't drift. This wiki is a mirror of those same pages, regenerated from them with `node website/scripts/sync-wiki.mjs`, so it no longer hand-drifts. The docs site is still the canonical, linkable version.
 
 # flareover
 
