@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Common errors and what they mean. If your issue isn't here, open one on the [repository](https://github.com/fabriziosalmi/flareover/issues) with the relevant `assess --json` output (scrubbed).
+Common errors and what they mean. If your issue isn't here, open one on the [repository](https://github.com/fabriziosalmi/flareover/issues) with the relevant `assess --json` output (scrubbed), or ask in [Discussions](https://github.com/fabriziosalmi/flareover/discussions) if you're not sure it's a bug.
 
 ## Extraction & assessment
 

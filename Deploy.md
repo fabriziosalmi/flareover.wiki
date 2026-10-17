@@ -90,8 +90,8 @@ flareover prepare snap.json --decisions decisions.lock \
 
 ## Keep your origin exactly where it is (WireGuard mesh)
 
-The lowest-risk shape leaves your origin unchanged and just re-tunnels it: flareover stands up your own edge node(s) and a **WireGuard** tunnel, and the origin only swaps its managed tunnel daemon for `wg-quick`. Add `--mesh-edge` (repeat it for an HA edge front). The origin keeps **zero public inbound**.
+The lowest-risk shape leaves your origin unchanged and just re-tunnels it: flareover stands up your own edge node(s) and a **WireGuard** tunnel, and the origin only swaps its managed tunnel daemon for `wg-quick`. Add `--mesh-edge` (repeat it for an HA edge front). The origin keeps **zero public inbound**. Full walkthrough: [Keep your origin](Keep-Your-Origin).
 
 ## Bare-metal / Proxmox
 
-The `deploy/` compose file is the fast path; the repository's `docs/deploy-hardened.md` covers the hardened bare-metal / Proxmox blueprint: isolated origin bridge, edge on the routable bridge, origin reachable only through the edge/tunnel.
+The `deploy/` compose file is the fast path; the [Hardened Proxmox landing zone](Hardened-Deploy) covers the hardened bare-metal / Proxmox blueprint: isolated origin bridge, edge on the routable bridge, origin reachable only through the edge/tunnel.
